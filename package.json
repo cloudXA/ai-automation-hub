@@ -1,0 +1,28 @@
+{
+  "name": "ai-automation-hub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc -p tsconfig.json",
+    "build:testing": "npm run build",
+    "install:browsers": "playwright install chromium",
+    "demo:crawl": "tsx src/examples/runCrawlAnalyze.ts",
+    "demo:knowledge": "tsx src/examples/runKnowledgeQuery.ts"
+  },
+  "dependencies": {
+    "@fastify/cors": "^10.0.1",
+    "cheerio": "^1.0.0",
+    "dotenv": "^16.4.7",
+    "fastify": "^5.2.1",
+    "playwright": "^1.49.1",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
