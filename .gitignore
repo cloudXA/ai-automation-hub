@@ -4,3 +4,6 @@ dist/
 screenshots/
 .env
 *.log
+
+# Trae IDE cache
+.cache/codex-runtimes/
