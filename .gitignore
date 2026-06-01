@@ -3,6 +3,7 @@ dist/
 .data/
 screenshots/
 .env
+.env.example
 *.log
 
 # Trae IDE cache
