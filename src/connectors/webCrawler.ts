@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio';
+import { chromium, type Page } from 'playwright';
 import type { Element } from 'domhandler';
 
 export interface WebLink {
@@ -163,18 +164,7 @@ const extractLinks = ($: cheerio.CheerioAPI, url: string): WebLink[] =>
     })
     .filter((link) => link.href);
 
-export const crawlWebPage = async (url: string): Promise<CrawledPage> => {
-  const response = await fetch(url, {
-    headers: {
-      'User-Agent': 'ai-automation-hub/0.1 (+local learning automation)',
-    },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch ${url}: ${response.status} ${response.statusText}`);
-  }
-
-  const html = await response.text();
+const extractPageData = (html: string, url: string): CrawledPage => {
   const $ = cheerio.load(html);
 
   $('script, style, noscript, svg').remove();
@@ -192,4 +182,78 @@ export const crawlWebPage = async (url: string): Promise<CrawledPage> => {
     title,
     url,
   };
+};
+
+export const crawlWebPage = async (url: string): Promise<CrawledPage> => {
+  let browser;
+  let page: Page | undefined;
+
+  try {
+    browser = await chromium.launch({
+      headless: true,
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-blink-features=AutomationControlled'],
+    });
+
+    page = await browser.newPage();
+
+    await page.setExtraHTTPHeaders({
+      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8',
+      'Accept-Language': 'en-US,en;q=0.9',
+      'Accept-Encoding': 'gzip, deflate, br',
+      'Connection': 'keep-alive',
+      'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      'Sec-Ch-Ua': '"Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120"',
+      'Sec-Ch-Ua-Mobile': '?0',
+      'Sec-Ch-Ua-Platform': '"macOS"',
+      'Sec-Fetch-Dest': 'document',
+      'Sec-Fetch-Mode': 'navigate',
+      'Sec-Fetch-Site': 'none',
+      'Sec-Fetch-User': '?1',
+      'Upgrade-Insecure-Requests': '1',
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await page.goto(url, {
+      waitUntil: 'networkidle',
+      timeout: 60000,
+    });
+
+    await page.waitForTimeout(3000);
+
+    await page.evaluate(() => {
+      window.scrollBy(0, window.innerHeight);
+    });
+
+    await page.waitForTimeout(2000);
+
+    const html = await page.content();
+
+    console.log(`Crawled page: ${url}, content length: ${html.length}`);
+
+    return extractPageData(html, url);
+  } catch (error) {
+    console.error('Playwright crawl failed, falling back to fetch:', error);
+
+    const response = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch ${url}: ${response.status} ${response.statusText}`);
+    }
+
+    const html = await response.text();
+    return extractPageData(html, url);
+  } finally {
+    if (page) {
+      await page.close();
+    }
+    if (browser) {
+      await browser.close();
+    }
+  }
 };
